@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="el" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aenaon Tools | Apps Library</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700;900&family=Merriweather:ital,wght@0,300;0,400;0,700;1,300;1,400&display=swap" rel="stylesheet">
+    
+    <script src="data.js?v=13"></script>
+
+    <script>
+      tailwind.config = {
+        darkMode: 'class',
+        theme: {
+          extend: {
+            fontFamily: { sans: ['Inter', 'sans-serif'], serif: ['Merriweather', 'serif'] },
+            colors: { brand: { 500: '#22c55e', 600: '#16a34a', 900: '#14532d' } },
+            animation: { 'fade-in': 'fadeIn 0.5s ease-out' },
+            keyframes: { fadeIn: { '0%': { opacity: '0', transform: 'translateY(10px)' }, '100%': { opacity: '1', transform: 'translateY(0)' } } }
+          }
+        }
+      }
+    </script>
+    <style>
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+    </style>
+</head>
+<body class="bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-slate-100 font-sans antialiased transition-colors duration-300">
+
+    <header class="pt-32 pb-12 px-4 text-center bg-white border-b border-slate-100">
+        <div class="max-w-4xl mx-auto">
+            <div class="inline-block p-3 rounded-2xl bg-brand-50 text-brand-600 mb-4 shadow-sm">
+                <i data-lucide="cpu" class="w-8 h-8"></i>
+            </div>
+            <h1 class="text-4xl md:text-5xl font-black text-slate-900 mb-4 tracking-tight">
+                Training <span class="text-brand-600">Tools</span>
+            </h1>
+            <p class="text-slate-500 max-w-xl mx-auto">
+                Διαδραστικά εργαλεία και υπολογιστές για να σχεδιάσεις την προπόνησή σου με ακρίβεια.
+            </p>
+        </div>
+    </header>
+
+    <div class="max-w-6xl mx-auto px-4 py-16 min-h-[60vh]">
+        <div id="apps-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+            </div>
+        
+        <div id="emptyState" class="hidden text-center py-20">
+            <p class="text-slate-400">Δεν βρέθηκαν εφαρμογές ακόμα.</p>
+        </div>
+    </div>
+
+    <div id="lessonOverlay" class="hidden fixed inset-0 z-[60] bg-white overflow-y-auto">
+        <div class="fixed top-0 w-full bg-white/95 backdrop-blur border-b p-3 md:p-4 flex justify-between items-center z-50">
+            <div class="flex items-center gap-3 overflow-hidden">
+                <button onclick="closeLesson()" class="bg-slate-100 hover:bg-slate-200 p-2 rounded-full transition-colors shrink-0">
+                    <i data-lucide="arrow-left" class="w-5 h-5 text-slate-700"></i>
+                </button>
+                <span class="font-bold text-slate-900 truncate" id="navLessonTitle">Tool Name</span>
+            </div>
+        </div>
+        
+        <div class="max-w-5xl mx-auto px-4 py-24 animate-fade-in h-full">
+            <div id="overlayMedia" class="w-full h-full rounded-xl overflow-hidden shadow-lg bg-slate-50 border border-slate-200">
+                </div>
+            
+            <div class="mt-8 px-1">
+                <h1 id="overlayTitle" class="text-2xl font-black text-slate-900 mb-4"></h1>
+                <div id="overlayBody" class="prose prose-slate max-w-none text-slate-600"></div>
+            </div>
+        </div>
+    </div>
+
+    <script src="layout.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            renderApps();
+            checkHash();
+            window.addEventListener('hashchange', checkHash);
+        });
+
+        // --- RENDER GRID ---
+        function renderApps() {
+            const container = document.getElementById('apps-grid');
+            let count = 0;
+
+            COURSE_DATA.forEach(mod => {
+                mod.lessons.forEach(l => {
+                    if (l.type === 'tool') {
+                        count++;
+                        const card = document.createElement('div');
+                        card.className = "bg-white rounded-2xl shadow-sm hover:shadow-xl border border-slate-100 hover:border-brand-200 transition-all duration-300 group cursor-pointer overflow-hidden flex flex-col";
+                        card.onclick = () => openLesson(l.id);
+                        
+                        card.innerHTML = `
+                            <div class="h-32 bg-slate-50 flex items-center justify-center border-b border-slate-50 group-hover:bg-brand-50 transition-colors">
+                                <i data-lucide="cpu" class="w-12 h-12 text-slate-300 group-hover:text-brand-500 transition-colors transform group-hover:scale-110 duration-300"></i>
+                            </div>
+                            <div class="p-6 flex-1 flex flex-col">
+                                <div class="flex items-center gap-2 mb-3">
+                                    <span class="bg-brand-100 text-brand-700 text-[10px] font-bold px-2 py-1 rounded uppercase tracking-wider">App</span>
+                                    <span class="text-xs text-slate-400 font-mono">${l.date || 'v1.0'}</span>
+                                </div>
+                                <h3 class="text-xl font-bold text-slate-800 mb-2 group-hover:text-brand-700 transition-colors">${l.title}</h3>
+                                <div class="text-sm text-slate-500 line-clamp-2 mb-4 flex-1">
+                                    ${stripHtml(l.content).substring(0, 80)}...
+                                </div>
+                                <div class="flex items-center text-brand-600 font-bold text-sm mt-auto">
+                                    Open Tool <i data-lucide="arrow-right" class="w-4 h-4 ml-1 transform group-hover:translate-x-1 transition-transform"></i>
+                                </div>
+                            </div>
+                        `;
+                        container.appendChild(card);
+                    }
+                });
+            });
+
+            if(count === 0) document.getElementById('emptyState').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        // --- OVERLAY LOGIC (Simplified for Tools) ---
+        function openLesson(id) {
+            window.location.hash = 'tool/' + id;
+        }
+
+        function checkHash() {
+            const hash = window.location.hash;
+            if (hash.startsWith('#tool/')) {
+                const id = hash.split('/')[1];
+                const lesson = findLesson(id);
+                if (lesson) renderOverlay(lesson);
+            } else {
+                document.getElementById('lessonOverlay').classList.add('hidden');
+                document.body.style.overflow = '';
+            }
+        }
+
+        function findLesson(id) {
+            for (let m of COURSE_DATA) {
+                for (let l of m.lessons) {
+                    if (l.id === id) return l;
+                }
+            }
+            return null;
+        }
+
+        function renderOverlay(l) {
+            document.body.style.overflow = 'hidden';
+            document.getElementById('lessonOverlay').classList.remove('hidden');
+            
+            document.getElementById('navLessonTitle').innerText = l.title;
+            document.getElementById('overlayTitle').innerText = l.title;
+            document.getElementById('overlayBody').innerHTML = l.content;
+
+            const mediaCont = document.getElementById('overlayMedia');
+            // Tool Renderer
+            mediaCont.innerHTML = `<div class="bg-slate-50 w-full h-[75vh] relative"><iframe id="toolFrame" class="w-full h-full border-0"></iframe></div>`;
+            
+            setTimeout(() => { 
+                const doc = document.getElementById('toolFrame').contentWindow.document; 
+                doc.open(); 
+                doc.write(l.customCode); 
+                doc.close(); 
+            }, 100);
+        }
+
+        function closeLesson() {
+            history.pushState("", document.title, window.location.pathname + window.location.search);
+            document.getElementById('lessonOverlay').classList.add('hidden');
+            document.body.style.overflow = '';
+        }
+
+        function stripHtml(html) {
+            let tmp = document.createElement("DIV");
+            tmp.innerHTML = html;
+            return tmp.textContent || tmp.innerText || "";
+        }
+    </script>
+</body>
+</html>

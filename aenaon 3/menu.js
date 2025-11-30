@@ -1,0 +1,1 @@
+var MENU_DATA = [{"title":"Academy","url":"index.html"},{"title":"Apps","url":"apps.html"},{"title":"Services","url":"services.html"}];

@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aenaon CMS | Academy</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.0/Sortable.min.js"></script>
+    <link href="https://cdn.quilljs.com/1.3.6/quill.snow.css" rel="stylesheet">
+    <script src="https://cdn.quilljs.com/1.3.6/quill.min.js"></script>
+    <script src="data.js?v=15"></script>
+    <style>
+        .seo-bar { height: 4px; border-radius: 2px; transition: all 0.3s; }
+        .bar-red { background-color: #ef4444; }
+        .bar-orange { background-color: #f97316; }
+        .bar-green { background-color: #22c55e; }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen pb-20">
+
+    <div id="loginModal" class="fixed inset-0 bg-slate-900 z-[100] flex items-center justify-center">
+        <div class="bg-white p-8 rounded-lg shadow-2xl w-80 text-center">
+            <h2 class="text-2xl font-bold mb-4">CMS Login</h2>
+            <input type="password" id="pinInput" placeholder="PIN" class="w-full border p-2 rounded mb-4 text-center text-xl">
+            <button onclick="auth()" class="bg-blue-600 text-white px-6 py-2 rounded w-full hover:bg-blue-700">Enter</button>
+        </div>
+    </div>
+
+    <div id="backupModal" class="hidden fixed inset-0 bg-black/50 z-[150] flex items-center justify-center backdrop-blur-sm">
+        <div class="bg-white rounded-lg shadow-2xl w-[500px] overflow-hidden flex flex-col max-h-[80vh]">
+            <div class="bg-slate-800 text-white p-4 flex justify-between items-center">
+                <h3 class="font-bold flex items-center gap-2"><i data-lucide="history"></i> System Backups</h3>
+                <button onclick="closeBackupModal()" class="hover:bg-slate-700 p-1 rounded"><i data-lucide="x" class="w-4 h-4"></i></button>
+            </div>
+            <div class="p-4 bg-yellow-50 text-xs text-yellow-800 border-b border-yellow-200">
+                <i data-lucide="alert-circle" class="w-3 h-3 inline"></i> 
+                Προσοχή: Η επαναφορά (Restore) θα διαγράψει τα τρέχοντα δεδομένα και θα τα αντικαταστήσει με του αντιγράφου.
+            </div>
+            <div id="backupList" class="overflow-y-auto p-2 space-y-2 bg-slate-50 flex-1">
+                <div class="text-center p-4 text-slate-400">Loading backups...</div>
+            </div>
+        </div>
+    </div>
+
+    <div id="deleteModal" class="hidden fixed inset-0 bg-black/80 z-[200] flex items-center justify-center backdrop-blur-sm">
+        <div class="bg-white p-6 rounded-lg shadow-2xl w-96 border-t-4 border-red-600">
+            <h3 class="text-xl font-bold text-red-700 flex items-center gap-2"><i data-lucide="alert-triangle"></i> Προσοχή!</h3>
+            <p class="text-slate-600 mt-2 text-sm">Πρόκειται να διαγράψετε μόνιμα αυτό το στοιχείο.</p>
+            <p class="text-slate-800 font-bold mt-4 text-sm">Πληκτρολογήστε <span class="text-red-600 select-all font-mono bg-red-50 px-1 rounded">DELETE</span> για επιβεβαίωση:</p>
+            <input type="text" id="deleteConfirmInput" class="w-full border-2 border-red-200 p-2 rounded mt-2 text-center font-bold tracking-widest uppercase focus:outline-none focus:border-red-600 placeholder-red-200">
+            <div class="flex gap-2 mt-6">
+                <button onclick="closeDeleteModal()" class="flex-1 bg-slate-200 hover:bg-slate-300 py-2 rounded font-medium">Ακύρωση</button>
+                <button onclick="performDelete()" class="flex-1 bg-red-600 hover:bg-red-700 text-white py-2 rounded font-bold">ΔΙΑΓΡΑΦΗ</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="cmsApp" class="hidden max-w-[1600px] mx-auto mt-4 px-4 grid grid-cols-12 gap-4">
+        
+        <div class="col-span-3 bg-white rounded-lg shadow h-[90vh] flex flex-col">
+            <div class="p-4 border-b bg-slate-50 flex justify-between items-center">
+                <h3 class="font-bold text-slate-700">Course Structure</h3>
+                <div class="flex gap-2">
+                    <button onclick="openBackups()" class="text-xs bg-slate-600 text-white px-2 py-1 rounded hover:bg-slate-700 flex items-center gap-1" title="Backups"><i data-lucide="history" class="w-3 h-3"></i></button>
+                    <button onclick="addModule()" class="text-xs bg-blue-600 text-white px-2 py-1 rounded hover:bg-blue-700 flex items-center gap-1"><i data-lucide="folder-plus" class="w-3 h-3"></i> Module</button>
+                </div>
+            </div>
+            <div id="structureList" class="flex-1 overflow-y-auto p-2 space-y-4"></div>
+        </div>
+
+        <div class="col-span-9 bg-white rounded-lg shadow h-[90vh] overflow-y-auto relative p-6">
+            
+            <div id="emptyState" class="flex flex-col items-center justify-center h-full text-slate-400">
+                <i data-lucide="layout" class="w-16 h-16 mb-4 opacity-50"></i>
+                <p>Επιλέξτε ένα μάθημα για επεξεργασία</p>
+            </div>
+
+            <div id="editorForm" class="hidden max-w-5xl mx-auto space-y-8">
+                <div class="flex justify-between items-start border-b pb-4 sticky top-0 bg-white z-20 pt-2">
+                    <div class="w-2/3">
+                        <label class="text-xs font-bold text-slate-400 uppercase">Lesson Title</label>
+                        <input type="text" id="editTitle" oninput="generateSlug(); updateSeo();" class="text-2xl font-bold border-none focus:ring-0 w-full p-0 placeholder-slate-300" placeholder="Τίτλος Μαθήματος...">
+                        
+                        <div class="flex items-center gap-1 mt-1 text-sm text-slate-500 font-mono bg-slate-50 inline-block px-2 py-1 rounded border">
+                            <i data-lucide="link" class="w-3 h-3 text-slate-400"></i>
+                            <span class="text-slate-400">.../</span>
+                            <span id="moduleSlugPreview" class="text-slate-600 font-bold">module</span>
+                            <span class="text-slate-400">/</span>
+                            <input type="text" id="editSlug" class="bg-transparent border-none text-blue-600 focus:ring-0 p-0 w-40 font-bold text-sm" placeholder="lesson-slug">
+                        </div>
+                    </div>
+                    
+                    <div class="flex flex-col items-end gap-2">
+                        <div class="flex gap-2">
+                            <select id="editStatus" class="border rounded px-2 py-1 text-sm bg-slate-50">
+                                <option value="draft">Draft</option>
+                                <option value="published">Published</option>
+                            </select>
+                            <button onclick="saveLive()" class="bg-green-600 text-white px-6 py-1.5 rounded text-sm hover:bg-green-700 flex items-center gap-2 font-bold shadow-md shadow-green-200 active:scale-95 transition">
+                                <i data-lucide="save" class="w-4 h-4"></i> SAVE LIVE
+                            </button>
+                        </div>
+                        <div class="text-right">
+                            <input type="text" id="editDate" class="text-right text-xs border-b w-24 focus:outline-none text-slate-500" placeholder="dd/mm/yyyy">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-6 bg-slate-50 p-6 rounded-lg border border-slate-200">
+                    <div>
+                        <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Type</label>
+                        <select id="editType" onchange="toggleEditorFields()" class="w-full border rounded p-2 text-sm bg-white">
+                            <option value="article">Article (Text & Image)</option>
+                            <option value="video">Video Lesson</option>
+                            <option value="tool">Interactive App</option>
+                        </select>
+                    </div>
+
+                    <div id="fieldImage">
+                        <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Cover Image</label>
+                        <div class="flex gap-2 items-center">
+                            <input type="text" id="editImage" class="w-full border rounded p-2 text-xs text-slate-600" placeholder="https://...">
+                            <label class="cursor-pointer bg-white border hover:bg-slate-100 px-3 py-2 rounded shadow-sm transition">
+                                <i data-lucide="upload" class="w-4 h-4 text-blue-600"></i>
+                                <input type="file" id="imageUploader" class="hidden" accept="image/*">
+                            </label>
+                        </div>
+                        <img id="imagePreview" class="mt-2 h-24 w-full object-cover rounded border hidden">
+                    </div>
+
+                    <div id="fieldVideo" class="hidden col-span-2">
+                        <label class="block text-xs font-bold uppercase text-slate-500 mb-1">YouTube ID or URL</label>
+                        <input type="text" id="editYoutube" class="w-full border rounded p-2 font-mono text-sm" placeholder="e.g. dQw4w9WgXcQ">
+                    </div>
+                </div>
+
+                <div id="fieldCode" class="hidden">
+                    <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Custom HTML/JS Code</label>
+                    <textarea id="editCode" class="w-full h-64 bg-slate-900 text-green-400 font-mono p-4 text-sm rounded border border-slate-700"></textarea>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Content</label>
+                    <div id="quillEditor" class="h-[400px] bg-white"></div>
+                </div>
+
+                <div class="bg-white border rounded-lg p-6 shadow-sm">
+                    <h4 class="font-bold text-slate-700 flex items-center gap-2 mb-4">
+                        <i data-lucide="search" class="text-blue-600"></i> SEO Preview & Meta
+                    </h4>
+                    
+                    <div class="bg-white p-4 rounded border mb-6 max-w-2xl shadow-sm">
+                        <div class="flex items-center gap-2 mb-1">
+                            <div class="bg-slate-200 rounded-full w-6 h-6"></div>
+                            <div class="text-slate-800 text-sm">Aenaon Run Academy</div>
+                        </div>
+                        <div id="seoPreviewTitle" class="text-[#1a0dab] text-xl font-medium truncate cursor-pointer hover:underline mb-0 leading-tight">Title</div>
+                        <div class="text-[#006621] text-sm mb-1">https://aenaon.run/<span id="seoSlugPreview" class="font-bold">slug</span></div>
+                        <div id="seoPreviewDesc" class="text-[#545454] text-sm line-clamp-2">Description goes here...</div>
+                    </div>
+
+                    <div class="space-y-4 max-w-2xl">
+                        <div>
+                            <div class="flex justify-between text-xs font-bold text-slate-500 mb-1">
+                                <label>SEO Title</label>
+                                <span id="titleCount">0 / 60</span>
+                            </div>
+                            <input type="text" id="seoTitleInput" class="w-full border p-2 rounded text-sm focus:ring-2 focus:ring-blue-100 outline-none" placeholder="Custom SEO Title">
+                            <div class="w-full bg-slate-200 h-1 mt-1 rounded overflow-hidden"><div id="titleBar" class="seo-bar bar-gray w-0"></div></div>
+                        </div>
+
+                        <div>
+                            <div class="flex justify-between text-xs font-bold text-slate-500 mb-1">
+                                <label>Meta Description</label>
+                                <span id="descCount">0 / 160</span>
+                            </div>
+                            <textarea id="seoDescInput" class="w-full border p-2 rounded text-sm h-24 focus:ring-2 focus:ring-blue-100 outline-none" placeholder="Meta Description..."></textarea>
+                            <div class="w-full bg-slate-200 h-1 mt-1 rounded overflow-hidden"><div id="descBar" class="seo-bar bar-gray w-0"></div></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="border-t pt-4">
+                    <label class="block text-xs font-bold uppercase text-slate-500 mb-2">Attachments (Downloads)</label>
+                    <div class="flex gap-2 mb-2">
+                        <input type="file" id="fileUploader" class="block text-sm text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded file:border-0 file:text-sm file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100">
+                        <span id="uploadStatus" class="text-xs self-center text-slate-400 italic"></span>
+                    </div>
+                    <div id="downloadsList" class="space-y-2"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="layout.js"></script>
+    <script>
+        // --- GLOBAL VARIABLES ---
+        let activeLessonId = null;
+        let activeModuleIndex = null;
+        let quill;
+        let deleteTargetType = null;
+        let deleteIndices = { m: null, l: null };
+
+        // --- INITIALIZATION ---
+        document.addEventListener('DOMContentLoaded', () => {
+            // 1. Αυτόματος Έλεγχος Σύνδεσης
+            checkSession();
+
+            // 2. Setup Quill Editor
+            quill = new Quill('#quillEditor', { 
+                theme: 'snow',
+                modules: { toolbar: [[{header:[1,2,3,false]}], ['bold','italic','underline','link'], [{list:'ordered'},{list:'bullet'}], ['clean']] }
+            });
+            
+            // 3. Setup Icons
+            lucide.createIcons();
+            
+            // 4. Render UI
+            renderSidebar();
+            
+            // 5. Add Listeners
+            document.getElementById('imageUploader').addEventListener('change', (e) => uploadAsset(e.target.files[0], 'image'));
+            document.getElementById('fileUploader').addEventListener('change', (e) => uploadAsset(e.target.files[0], 'file'));
+            ['seoTitleInput', 'seoDescInput', 'editSlug'].forEach(id => {
+                document.getElementById(id).addEventListener('input', updateSeo);
+            });
+        });
+
+        // --- AUTH SYSTEM ---
+        async function checkSession() {
+            const formData = new FormData();
+            formData.append('action', 'check_auth');
+            try {
+                const res = await fetch('api.php', { method: 'POST', body: formData });
+                const data = await res.json();
+                if (data.status === 'success') {
+                    // Logged in: Hide Modal, Show App
+                    document.getElementById('loginModal').remove();
+                    document.getElementById('cmsApp').classList.remove('hidden');
+                }
+            } catch(e) { 
+                console.log('Not logged in (or API not reachable)'); 
+            }
+        }
+
+        async function auth() {
+            const formData = new FormData();
+            formData.append('action', 'login');
+            formData.append('pin', document.getElementById('pinInput').value);
+            
+            try {
+                const res = await fetch('api.php', { method: 'POST', body: formData });
+                const data = await res.json();
+                if (data.status === 'success') {
+                    document.getElementById('loginModal').remove();
+                    document.getElementById('cmsApp').classList.remove('hidden');
+                } else {
+                    alert('Λάθος PIN');
+                }
+            } catch(e) { 
+                alert('Σφάλμα Σύνδεσης με το API'); 
+            }
+        }
+
+        // --- BACKUP MANAGER ---
+        async function openBackups() {
+            document.getElementById('backupModal').classList.remove('hidden');
+            const list = document.getElementById('backupList');
+            list.innerHTML = '<div class="text-center p-4 text-slate-400">Loading...</div>';
+            
+            const formData = new FormData();
+            formData.append('action', 'list_backups');
+            
+            try {
+                const res = await fetch('api.php', { method: 'POST', body: formData });
+                const data = await res.json();
+                
+                list.innerHTML = '';
+                if(!data.backups || data.backups.length === 0) {
+                    list.innerHTML = '<p class="text-center p-4 text-sm text-slate-500">Δεν βρέθηκαν backups.</p>';
+                    return;
+                }
+                
+                data.backups.forEach(b => {
+                    const el = document.createElement('div');
+                    el.className = "flex justify-between items-center bg-white p-3 rounded border border-slate-200 text-sm hover:bg-slate-50 transition";
+                    // Χρωματισμός ανάλογα με τον τύπο
+                    const badgeColor = b.type === 'MAGAZINE' ? 'bg-purple-100 text-purple-700' : 'bg-blue-100 text-blue-700';
+                    
+                    el.innerHTML = `
+                        <div class="flex flex-col">
+                            <div class="flex items-center gap-2">
+                                <span class="font-bold text-slate-700">${b.date}</span>
+                                <span class="text-[10px] font-bold px-1.5 rounded ${badgeColor}">${b.type}</span>
+                            </div>
+                            <span class="text-xs text-slate-400 font-mono mt-1">${b.file} (${b.size})</span>
+                        </div>
+                        <button onclick="restoreBackup('${b.file}')" class="bg-slate-100 border border-slate-300 hover:bg-blue-600 hover:text-white hover:border-blue-600 px-3 py-1 rounded text-xs font-bold transition">Restore</button>
+                    `;
+                    list.appendChild(el);
+                });
+            } catch(e) {
+                list.innerHTML = '<p class="text-center text-red-500">API Error</p>';
+            }
+        }
+
+        async function restoreBackup(filename) {
+            if(!confirm('ΠΡΟΣΟΧΗ: Θέλετε σίγουρα να επαναφέρετε αυτό το αρχείο; Τα τρέχοντα δεδομένα θα χαθούν.')) return;
+            
+            const formData = new FormData();
+            formData.append('action', 'restore');
+            formData.append('filename', filename);
+            
+            try {
+                const res = await fetch('api.php', { method: 'POST', body: formData });
+                const data = await res.json();
+                
+                if (data.status === 'success') {
+                    alert(`Επιτυχής επαναφορά στο: ${data.target || 'Database'}. Η σελίδα θα ανανεωθεί.`);
+                    location.reload();
+                } else {
+                    alert('Η επαναφορά απέτυχε: ' + (data.message || 'Άγνωστο σφάλμα'));
+                }
+            } catch(e) { alert('API Error'); }
+        }
+
+        function closeBackupModal() { document.getElementById('backupModal').classList.add('hidden'); }
+
+        // --- RENDER & EDIT LOGIC ---
+        function renderSidebar() {
+            const list = document.getElementById('structureList');
+            list.innerHTML = '';
+            
+            COURSE_DATA.forEach((mod, mIndex) => {
+                const mDiv = document.createElement('div');
+                mDiv.className = "bg-slate-50 border rounded-lg overflow-hidden group/module";
+                mDiv.innerHTML = `
+                    <div class="p-3 bg-slate-100 border-b flex justify-between items-center cursor-pointer hover:bg-slate-200 transition">
+                        <div class="flex items-center gap-2 flex-1 font-bold text-sm text-slate-700">
+                            <i data-lucide="folder" class="w-4 h-4 text-slate-400"></i>
+                            <span class="truncate w-32" title="${mod.title}">${mod.title}</span>
+                        </div>
+                        <div class="flex items-center gap-1">
+                            <button onclick="renameModule(${mIndex})" class="p-1 hover:bg-white rounded text-blue-600" title="Rename"><i data-lucide="edit-3" class="w-3 h-3"></i></button>
+                            <button onclick="requestDelete('module', ${mIndex})" class="p-1 hover:bg-white rounded text-red-600" title="Delete"><i data-lucide="trash-2" class="w-3 h-3"></i></button>
+                            <button onclick="addLesson(${mIndex})" class="ml-2 text-xs bg-white border px-2 py-1 rounded text-slate-600 hover:text-blue-600 shadow-sm">+ Lesson</button>
+                        </div>
+                    </div>
+                    <div id="mod-${mIndex}" class="p-2 space-y-1"></div>
+                `;
+                list.appendChild(mDiv);
+
+                const lContainer = mDiv.querySelector(`#mod-${mIndex}`);
+                mod.lessons.forEach((l, lIndex) => {
+                    const isActive = activeLessonId === l.id;
+                    const lEl = document.createElement('div');
+                    lEl.className = `group/lesson p-2 text-sm bg-white border rounded cursor-pointer flex justify-between items-center transition ${isActive ? 'border-blue-500 bg-blue-50 ring-1 ring-blue-200 shadow-sm' : 'hover:border-blue-300 hover:shadow-sm'}`;
+                    lEl.innerHTML = `
+                        <div onclick="editLesson('${l.id}', ${mIndex})" class="flex-1 flex gap-2 items-center overflow-hidden">
+                            <i data-lucide="${l.type === 'video' ? 'video' : l.type === 'tool' ? 'cpu' : 'file-text'}" class="w-3 h-3 text-slate-400"></i>
+                            <span class="truncate ${l.status === 'draft' ? 'italic text-slate-400' : 'text-slate-700 font-medium'}">${l.title}</span>
+                        </div>
+                        <button onclick="requestDelete('lesson', ${mIndex}, ${lIndex})" class="p-1 hover:bg-red-50 rounded text-red-400 hover:text-red-600 opacity-0 group-hover/lesson:opacity-100 transition">
+                            <i data-lucide="trash" class="w-3 h-3"></i>
+                        </button>
+                    `;
+                    lContainer.appendChild(lEl);
+                });
+                
+                // Enable Drag & Drop
+                new Sortable(lContainer, { 
+                    group: 'lessons', 
+                    animation: 150,
+                    ghostClass: 'bg-blue-100',
+                    onEnd: function() { saveLive(true); } // Auto-save order
+                });
+            });
+            
+            // Module Sortable
+            new Sortable(list, {
+                animation: 150,
+                handle: '.group\\/module', // Drag by header
+                onEnd: function() { saveLive(true); }
+            });
+
+            lucide.createIcons();
+        }
+
+        // --- EDITOR ACTIONS ---
+        function editLesson(id, mIndex) {
+            activeLessonId = id;
+            activeModuleIndex = mIndex;
+            const l = findLesson(id);
+            if(!l) return;
+
+            document.getElementById('emptyState').classList.add('hidden');
+            document.getElementById('editorForm').classList.remove('hidden');
+
+            // Populate Fields
+            document.getElementById('editTitle').value = l.title;
+            document.getElementById('editSlug').value = l.slug || toGreeklish(l.title);
+            document.getElementById('editStatus').value = l.status;
+            document.getElementById('editDate').value = l.date || new Date().toLocaleDateString('el-GR');
+            document.getElementById('editType').value = l.type;
+            
+            // Image
+            document.getElementById('editImage').value = l.image || '';
+            const imgPreview = document.getElementById('imagePreview');
+            if(l.image) { imgPreview.src = l.image; imgPreview.classList.remove('hidden'); } 
+            else { imgPreview.classList.add('hidden'); }
+
+            document.getElementById('editYoutube').value = l.youtubeId || '';
+            document.getElementById('editCode').value = l.customCode || '';
+            
+            // Quill
+            quill.root.innerHTML = l.content || '';
+            
+            // SEO
+            document.getElementById('seoTitleInput').value = l.seoTitle || '';
+            document.getElementById('seoDescInput').value = l.seoDesc || '';
+            
+            renderDownloads(l.downloads || []);
+            toggleEditorFields();
+            updateSeo();
+            renderSidebar(); // Update highlight
+        }
+
+        function toggleEditorFields() {
+            const type = document.getElementById('editType').value;
+            document.getElementById('fieldVideo').classList.add('hidden');
+            document.getElementById('fieldCode').classList.add('hidden');
+            document.getElementById('fieldImage').classList.remove('hidden');
+            if(type === 'video') document.getElementById('fieldVideo').classList.remove('hidden');
+            if(type === 'tool') document.getElementById('fieldCode').classList.remove('hidden');
+        }
+
+        // --- SAVE LOGIC (CRITICAL) ---
+        async function saveLive(silent = false) {
+            // Update memory object if editing
+            if (activeLessonId) {
+                const l = findLesson(activeLessonId);
+                if(l) {
+                    l.title = document.getElementById('editTitle').value;
+                    l.slug = document.getElementById('editSlug').value;
+                    l.date = document.getElementById('editDate').value;
+                    l.status = document.getElementById('editStatus').value;
+                    l.type = document.getElementById('editType').value;
+                    l.image = document.getElementById('editImage').value;
+                    l.youtubeId = document.getElementById('editYoutube').value;
+                    l.customCode = document.getElementById('editCode').value;
+                    l.content = quill.root.innerHTML;
+                    l.seoTitle = document.getElementById('seoTitleInput').value;
+                    l.seoDesc = document.getElementById('seoDescInput').value;
+                }
+            }
+
+            // Prepare Data
+            const formData = new FormData();
+            formData.append('action', 'save');
+            formData.append('target', 'course'); // ΣΗΜΑΝΤΙΚΟ: Σώζει στο data.js
+            formData.append('data', JSON.stringify(COURSE_DATA));
+
+            try {
+                const res = await fetch('api.php', { method: 'POST', body: formData });
+                const data = await res.json();
+                
+                if(data.status === 'success') {
+                    if(!silent) alert('Saved Live & Backed Up!');
+                    renderSidebar();
+                } else {
+                    console.error(data);
+                    alert('Save Failed: ' + (data.message || 'Unknown Error'));
+                }
+            } catch(e) {
+                if(!silent) alert('Network/PHP Error. Are you running on Localhost?');
+            }
+        }
+
+        // --- ADD / DELETE / RENAME ---
+        function addModule() {
+            const title = prompt("Όνομα νέου Module:");
+            if(title) {
+                COURSE_DATA.push({ id: 'm'+Date.now(), title: title, lessons: [] });
+                renderSidebar();
+                saveLive(true);
+            }
+        }
+
+        function addLesson(mIndex) {
+            const id = 'l'+Date.now();
+            COURSE_DATA[mIndex].lessons.push({
+                id: id,
+                title: 'New Lesson',
+                type: 'article',
+                status: 'draft',
+                date: new Date().toLocaleDateString('el-GR'),
+                downloads: []
+            });
+            renderSidebar();
+            editLesson(id, mIndex);
+            saveLive(true);
+        }
+
+        function renameModule(mIndex) {
+            const newTitle = prompt("Rename Module:", COURSE_DATA[mIndex].title);
+            if(newTitle) { COURSE_DATA[mIndex].title = newTitle; renderSidebar(); saveLive(true); }
+        }
+
+        function requestDelete(type, mIndex, lIndex = null) {
+            deleteTargetType = type; deleteIndices = { m: mIndex, l: lIndex };
+            document.getElementById('deleteConfirmInput').value = '';
+            document.getElementById('deleteModal').classList.remove('hidden');
+        }
+        function closeDeleteModal() { document.getElementById('deleteModal').classList.add('hidden'); }
+        
+        function performDelete() {
+            if (document.getElementById('deleteConfirmInput').value !== 'DELETE') return alert('Type DELETE to confirm.');
+            
+            if (deleteTargetType === 'module') {
+                COURSE_DATA.splice(deleteIndices.m, 1);
+                activeLessonId = null;
+            } else {
+                if(activeLessonId === COURSE_DATA[deleteIndices.m].lessons[deleteIndices.l].id) activeLessonId = null;
+                COURSE_DATA[deleteIndices.m].lessons.splice(deleteIndices.l, 1);
+            }
+            
+            if(!activeLessonId) {
+                document.getElementById('editorForm').classList.add('hidden');
+                document.getElementById('emptyState').classList.remove('hidden');
+            }
+            
+            closeDeleteModal();
+            renderSidebar();
+            saveLive(true);
+        }
+
+        // --- UPLOADS & UTILS ---
+        async function uploadAsset(file, type) {
+            if(!file) return;
+            const formData = new FormData();
+            formData.append('action', 'upload');
+            formData.append('file', file);
+            document.getElementById('uploadStatus').innerText = 'Uploading...';
+            
+            try {
+                const res = await fetch('api.php', { method: 'POST', body: formData });
+                const data = await res.json();
+                document.getElementById('uploadStatus').innerText = '';
+                
+                if(data.status === 'success') {
+                    const l = findLesson(activeLessonId);
+                    if (type === 'image') {
+                        l.image = data.url;
+                        document.getElementById('editImage').value = data.url;
+                        document.getElementById('imagePreview').src = data.url;
+                        document.getElementById('imagePreview').classList.remove('hidden');
+                    } else {
+                        if(!l.downloads) l.downloads = [];
+                        l.downloads.push({ name: data.name, url: data.url, size: data.size });
+                        renderDownloads(l.downloads);
+                    }
+                } else alert('Upload Error: ' + data.message);
+            } catch(e) { alert('Connection Error'); }
+        }
+
+        function renderDownloads(list) {
+            document.getElementById('downloadsList').innerHTML = list.map((d, i) => `
+                <div class="flex justify-between bg-slate-100 p-2 text-xs rounded border">
+                    <a href="${d.url}" target="_blank" class="text-blue-600 truncate">${d.name}</a>
+                    <button onclick="removeDL(${i})" class="text-red-500 font-bold hover:bg-red-50 p-1 rounded">X</button>
+                </div>`).join('');
+        }
+        function removeDL(i) { findLesson(activeLessonId).downloads.splice(i, 1); renderDownloads(findLesson(activeLessonId).downloads); }
+
+        function toGreeklish(text) {
+            const map = { 'α':'a','β':'b','γ':'g','δ':'d','ε':'e','ζ':'z','η':'i','θ':'th','ι':'i','κ':'k','λ':'l','μ':'m','ν':'n','ξ':'ks','ο':'o','π':'p','ρ':'r','σ':'s','τ':'t','υ':'y','φ':'f','χ':'x','ψ':'ps','ω':'o','ς':'s','ά':'a','έ':'e','ή':'i','ί':'i','ό':'o','ύ':'y','ώ':'o' };
+            return text.toLowerCase().replace(/[α-ωά-ώς]/g, char => map[char] || char).replace(/[^a-z0-9]/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '');
+        }
+        function generateSlug() {
+            if(document.getElementById('editSlug').value === '') document.getElementById('editSlug').value = toGreeklish(document.getElementById('editTitle').value);
+        }
+        function findLesson(id) { for(let m of COURSE_DATA) for(let l of m.lessons) if(l.id === id) return l; }
+        
+        // --- SEO HELPERS ---
+        function updateSeo() {
+            const title = document.getElementById('seoTitleInput').value || document.getElementById('editTitle').value;
+            const desc = document.getElementById('seoDescInput').value || "No description provided.";
+            const slug = document.getElementById('editSlug').value;
+            const modTitle = activeModuleIndex !== null ? toGreeklish(COURSE_DATA[activeModuleIndex].title) : 'module';
+
+            document.getElementById('seoPreviewTitle').innerText = title;
+            document.getElementById('seoPreviewDesc').innerText = desc;
+            document.getElementById('seoSlugPreview').innerText = `${modTitle}/${slug}`;
+            
+            updateBar('title', title.length, 50, 60);
+            updateBar('desc', desc.length, 120, 160);
+        }
+        function updateBar(type, len, min, max) {
+            const bar = document.getElementById(type + 'Bar');
+            const count = document.getElementById(type + 'Count');
+            count.innerText = `${len} / ${max}`;
+            let color = 'bar-red';
+            let width = Math.min((len / max) * 100, 100);
+            if (len > 0 && len < min) color = 'bar-orange';
+            else if (len >= min && len <= max) color = 'bar-green';
+            else if (len > max) color = 'bar-red';
+            bar.className = `seo-bar ${color}`;
+            bar.style.width = width + '%';
+        }
+    </script>
+</body>
+</html>

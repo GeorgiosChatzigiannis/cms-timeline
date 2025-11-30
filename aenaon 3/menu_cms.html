@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+    <meta charset="UTF-8">
+    <title>Menu Manager (2 Levels)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.0/Sortable.min.js"></script>
+    <script src="menu.js"></script>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen p-10 pb-40">
+
+    <div class="max-w-3xl mx-auto">
+        <div class="flex justify-between items-center mb-8">
+            <h1 class="text-3xl font-black text-slate-900">Menu Manager</h1>
+            <div class="flex gap-2">
+                <a href="cms.html" class="px-4 py-2 text-sm font-bold text-slate-500 hover:text-slate-900">Back</a>
+                <button onclick="saveMenu()" class="bg-green-600 hover:bg-green-700 text-white px-6 py-2 rounded-lg font-bold flex items-center gap-2 shadow-lg hover:shadow-green-500/30 transition">
+                    <i data-lucide="save" class="w-4 h-4"></i> Save Live
+                </button>
+            </div>
+        </div>
+
+        <!-- Main List -->
+        <div id="menuList" class="space-y-4"></div>
+        
+        <button onclick="addParent()" class="mt-8 w-full py-4 border-2 border-dashed border-slate-300 rounded-xl text-slate-500 font-bold hover:border-brand-500 hover:text-brand-600 hover:bg-slate-50 transition flex justify-center items-center gap-2">
+            <i data-lucide="plus"></i> Add Top Level Link
+        </button>
+    </div>
+
+    <script>
+        // Config
+        tailwind.config = { theme: { extend: { colors: { brand: { 500: '#22c55e', 600: '#16a34a' } } } } }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            lucide.createIcons();
+            renderMenu();
+        });
+
+        function renderMenu() {
+            const list = document.getElementById('menuList');
+            list.innerHTML = '';
+            
+            MENU_DATA.forEach((item, index) => {
+                const hasChildren = item.children && item.children.length > 0;
+                
+                const div = document.createElement('div');
+                div.className = "bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden group/parent";
+                div.innerHTML = `
+                    <!-- Parent Header -->
+                    <div class="flex items-center gap-3 p-4 bg-slate-50 border-b border-slate-100">
+                        <i data-lucide="grip-vertical" class="handle-parent w-5 h-5 text-slate-400 cursor-move hover:text-slate-600"></i>
+                        
+                        <div class="flex-1 grid grid-cols-2 gap-4">
+                            <div>
+                                <label class="text-[10px] font-bold uppercase text-slate-400 block mb-1">Label</label>
+                                <input type="text" value="${item.title}" oninput="updateItem(${index}, null, 'title', this.value)" class="w-full bg-white border border-slate-200 rounded px-2 py-1 font-bold text-slate-700 focus:border-brand-500 focus:ring-1 focus:ring-brand-500 outline-none">
+                            </div>
+                            <div>
+                                <label class="text-[10px] font-bold uppercase text-slate-400 block mb-1">URL (or #)</label>
+                                <input type="text" value="${item.url}" oninput="updateItem(${index}, null, 'url', this.value)" class="w-full bg-white border border-slate-200 rounded px-2 py-1 text-sm text-blue-600 font-mono focus:border-brand-500 focus:ring-1 focus:ring-brand-500 outline-none">
+                            </div>
+                        </div>
+                        
+                        <div class="flex items-center gap-1 border-l pl-3 border-slate-200">
+                            <button onclick="addChild(${index})" class="p-2 text-blue-500 hover:bg-blue-50 rounded transition" title="Add Sub-link"><i data-lucide="list-plus" class="w-4 h-4"></i></button>
+                            <button onclick="deleteItem(${index}, null)" class="p-2 text-slate-400 hover:text-red-500 hover:bg-red-50 rounded transition"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                        </div>
+                    </div>
+
+                    <!-- Children Container -->
+                    <div id="subList-${index}" class="bg-white p-2 pl-10 space-y-2 ${!hasChildren ? 'hidden' : ''}">
+                        ${(item.children || []).map((child, cIndex) => `
+                            <div class="flex items-center gap-2 p-2 bg-slate-50 rounded border border-slate-100 sub-item group/child">
+                                <i data-lucide="corner-down-right" class="w-4 h-4 text-slate-300"></i>
+                                <i data-lucide="grip-vertical" class="handle-child w-4 h-4 text-slate-300 cursor-move hover:text-slate-500"></i>
+                                
+                                <input type="text" value="${child.title}" oninput="updateItem(${index}, ${cIndex}, 'title', this.value)" class="flex-1 bg-transparent border-b border-transparent focus:border-brand-500 focus:outline-none text-sm font-medium" placeholder="Sub Title">
+                                <input type="text" value="${child.url}" oninput="updateItem(${index}, ${cIndex}, 'url', this.value)" class="flex-1 bg-transparent border-b border-transparent focus:border-brand-500 focus:outline-none text-xs font-mono text-slate-500" placeholder="URL">
+                                
+                                <button onclick="deleteItem(${index}, ${cIndex})" class="text-slate-300 hover:text-red-500 opacity-0 group-hover/child:opacity-100 transition"><i data-lucide="x" class="w-4 h-4"></i></button>
+                            </div>
+                        `).join('')}
+                    </div>
+                `;
+                list.appendChild(div);
+
+                // Init Sortable for Sub-items
+                const subContainer = document.getElementById(`subList-${index}`);
+                new Sortable(subContainer, {
+                    group: `sub-${index}`,
+                    handle: '.handle-child',
+                    animation: 150,
+                    onEnd: () => saveStateToMemory() // Save order changes to memory
+                });
+            });
+            
+            lucide.createIcons();
+
+            // Init Sortable for Parents
+            new Sortable(list, {
+                handle: '.handle-parent',
+                animation: 150,
+                onEnd: () => saveStateToMemory()
+            });
+        }
+
+        // --- DATA LOGIC ---
+        
+        function updateItem(pIndex, cIndex, field, value) {
+            if (cIndex === null) {
+                MENU_DATA[pIndex][field] = value;
+            } else {
+                MENU_DATA[pIndex].children[cIndex][field] = value;
+            }
+        }
+
+        function addParent() {
+            MENU_DATA.push({ title: "New Menu Item", url: "#", children: [] });
+            renderMenu();
+        }
+
+        function addChild(pIndex) {
+            if(!MENU_DATA[pIndex].children) MENU_DATA[pIndex].children = [];
+            MENU_DATA[pIndex].children.push({ title: "Sub Link", url: "page.html" });
+            renderMenu();
+        }
+
+        function deleteItem(pIndex, cIndex) {
+            if(!confirm('Delete this item?')) return;
+            if (cIndex === null) {
+                MENU_DATA.splice(pIndex, 1);
+            } else {
+                MENU_DATA[pIndex].children.splice(cIndex, 1);
+            }
+            renderMenu();
+        }
+
+        // Reads the DOM to update MENU_DATA array order (after drag & drop)
+        function saveStateToMemory() {
+            const newList = [];
+            const parentDivs = document.querySelectorAll('#menuList > div');
+            
+            parentDivs.forEach((pDiv) => {
+                // Read Parent Inputs
+                const pInputs = pDiv.querySelector('.grid').querySelectorAll('input');
+                const parent = {
+                    title: pInputs[0].value,
+                    url: pInputs[1].value,
+                    children: []
+                };
+
+                // Read Children
+                const subDivs = pDiv.querySelectorAll('.sub-item');
+                subDivs.forEach(sDiv => {
+                    const sInputs = sDiv.querySelectorAll('input');
+                    parent.children.push({
+                        title: sInputs[0].value,
+                        url: sInputs[1].value
+                    });
+                });
+
+                newList.push(parent);
+            });
+            
+            // Update Global Var without re-rendering (to keep focus)
+            MENU_DATA.length = 0;
+            MENU_DATA.push(...newList);
+        }
+
+        async function saveMenu() {
+            saveStateToMemory(); // Ensure latest DOM state is captured
+            
+            const formData = new FormData();
+            formData.append('action', 'save');
+            formData.append('target', 'menu');
+            formData.append('data', JSON.stringify(MENU_DATA));
+
+            try {
+                const res = await fetch('api.php', { method: 'POST', body: formData });
+                const data = await res.json();
+                if(data.status === 'success') alert('Menu Saved Live!');
+                else alert('Error saving');
+            } catch(e) { alert('Connection Error'); }
+        }
+    </script>
+</body>
+</html>

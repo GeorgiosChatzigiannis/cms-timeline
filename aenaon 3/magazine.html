@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aenaon Magazine</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;0,900;1,400&family=Merriweather:ital,wght@0,300;0,400;0,700;1,300&family=Manrope:wght@400;600;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.css" />
+    
+    <script src="magazine.js?v=30"></script>
+
+    <script>
+      tailwind.config = {
+        darkMode: 'class',
+        theme: {
+          extend: {
+            fontFamily: { 
+                sans: ['Manrope', 'sans-serif'], 
+                serif: ['Merriweather', 'serif'],
+                display: ['Playfair Display', 'serif'] 
+            },
+            colors: { brand: { 500: '#22c55e', 600: '#16a34a', 900: '#14532d' } }
+          }
+        }
+      }
+    </script>
+    <style>
+        /* Base Styles */
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        
+        /* Reader Overlay */
+        #readerView {
+            position: fixed; inset: 0; z-index: 60; /* Higher than navbar (50) */
+            background: #fff;
+            transition: opacity 0.3s ease;
+        }
+        .dark #readerView { background: #0f172a; }
+
+        /* Swiper Configuration for Vertical Scrolling Content */
+        .swiper { width: 100%; height: 100%; }
+        
+        .swiper-slide {
+            height: 100%;
+            overflow-y: auto; /* CRITICAL: Allows text scrolling */
+            -webkit-overflow-scrolling: touch;
+            background: white;
+        }
+        .dark .swiper-slide { background: #0f172a; }
+
+        /* Typography */
+        .article-content p { margin-bottom: 1.5em; line-height: 1.8; font-size: 1.15rem; color: #334155; }
+        .dark .article-content p { color: #cbd5e1; }
+        .article-content h2 { font-family: 'Manrope', sans-serif; font-weight: 800; font-size: 1.8rem; margin-top: 3rem; margin-bottom: 1rem; }
+        .article-content blockquote { border-left: 4px solid #22c55e; padding-left: 1.5rem; font-style: italic; font-size: 1.2rem; color: #64748b; margin: 2rem 0; font-family: 'Playfair Display'; }
+        .drop-cap::first-letter { float: left; font-family: 'Playfair Display'; font-size: 3.5rem; line-height: 0.8; margin-right: 0.5rem; color: #16a34a; font-weight: 900; }
+
+        /* Navigation Buttons */
+        .nav-btn {
+            position: absolute; top: 50%; transform: translateY(-50%); z-index: 20;
+            width: 50px; height: 50px;
+            background: rgba(255,255,255,0.1); backdrop-filter: blur(10px);
+            border-radius: 50%; display: flex; align-items: center; justify-content: center;
+            color: #334155; border: 1px solid rgba(0,0,0,0.1);
+            transition: all 0.2s; cursor: pointer;
+        }
+        .dark .nav-btn { background: rgba(0,0,0,0.3); color: white; border-color: rgba(255,255,255,0.1); }
+        .nav-btn:hover { background: rgba(34, 197, 94, 0.9); color: white; border-color: transparent; transform: translateY(-50%) scale(1.1); }
+        .nav-prev { left: 20px; }
+        .nav-next { right: 20px; }
+        
+        @media (max-width: 768px) { .nav-btn { display: none; } } /* Hide arrows on mobile */
+    </style>
+</head>
+<body class="bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white font-sans transition-colors duration-300">
+
+    <div id="shelfView" class="min-h-screen pt-32 pb-20 px-4 transition-all duration-500">
+        <header class="text-center mb-16 max-w-4xl mx-auto animate-fade-in">
+            <span class="text-brand-600 font-bold tracking-[0.3em] text-xs uppercase mb-4 block">Aenaon Library</span>
+            <h1 class="text-6xl md:text-8xl font-display font-black mb-6 text-slate-900 dark:text-white italic">
+                Magazine
+            </h1>
+        </header>
+
+        <div id="issuesGrid" class="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-12 px-4">
+            </div>
+    </div>
+
+    <div id="readerView" class="hidden flex flex-col">
+        
+        <div class="absolute top-0 left-0 w-full z-50 p-4 flex justify-between items-start pointer-events-none">
+            <button onclick="closeReader()" class="pointer-events-auto p-3 bg-white/80 dark:bg-black/50 backdrop-blur-md rounded-full text-slate-800 dark:text-white hover:scale-110 transition shadow-lg border border-white/20 group">
+                <i data-lucide="x" class="w-6 h-6 group-hover:rotate-90 transition-transform"></i>
+            </button>
+
+            <div class="pointer-events-auto flex gap-2">
+                <button onclick="toggleTOC()" class="p-3 bg-white/80 dark:bg-black/50 backdrop-blur-md rounded-full text-slate-800 dark:text-white hover:scale-110 transition shadow-lg border border-white/20 relative group" title="Περιεχόμενα">
+                    <i data-lucide="list" class="w-6 h-6"></i>
+                    <div id="tocDropdown" class="hidden absolute top-14 right-0 w-72 bg-white dark:bg-slate-800 shadow-2xl rounded-xl border border-slate-100 dark:border-slate-700 p-2 overflow-y-auto max-h-[60vh] text-left"></div>
+                </button>
+                
+                <button onclick="openShareModal()" class="p-3 bg-white/80 dark:bg-black/50 backdrop-blur-md rounded-full text-slate-800 dark:text-white hover:scale-110 transition shadow-lg border border-white/20" title="Κοινοποίηση">
+                    <i data-lucide="share-2" class="w-6 h-6"></i>
+                </button>
+            </div>
+        </div>
+
+        <div class="swiper mySwiper w-full h-full">
+            <div class="swiper-wrapper" id="swiperWrapper">
+                </div>
+            
+            <div class="nav-btn nav-prev swiper-button-prev-custom"><i data-lucide="chevron-left" class="w-8 h-8"></i></div>
+            <div class="nav-btn nav-next swiper-button-next-custom"><i data-lucide="chevron-right" class="w-8 h-8"></i></div>
+        </div>
+    </div>
+
+    <div id="shareModal" class="hidden fixed inset-0 z-[100] bg-black/60 flex items-center justify-center backdrop-blur-sm p-4" onclick="closeShareModal(event)">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl p-6 w-full max-w-sm border border-slate-200 dark:border-slate-700">
+            <h3 class="text-lg font-bold mb-4 text-center text-slate-900 dark:text-white">Share this article</h3>
+            <div class="grid grid-cols-3 gap-4">
+                <button onclick="shareTo('facebook')" class="flex flex-col items-center gap-2 text-slate-600 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 transition">
+                    <div class="w-12 h-12 bg-blue-50 dark:bg-slate-800 rounded-full flex items-center justify-center"><i data-lucide="facebook" class="w-6 h-6"></i></div>
+                    <span class="text-xs font-bold">Facebook</span>
+                </button>
+                <button onclick="shareTo('mail')" class="flex flex-col items-center gap-2 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition">
+                    <div class="w-12 h-12 bg-slate-100 dark:bg-slate-800 rounded-full flex items-center justify-center"><i data-lucide="mail" class="w-6 h-6"></i></div>
+                    <span class="text-xs font-bold">Email</span>
+                </button>
+                <button onclick="shareTo('copy')" class="flex flex-col items-center gap-2 text-slate-600 dark:text-slate-400 hover:text-brand-600 dark:hover:text-brand-400 transition">
+                    <div class="w-12 h-12 bg-brand-50 dark:bg-slate-800 rounded-full flex items-center justify-center"><i data-lucide="link" class="w-6 h-6"></i></div>
+                    <span class="text-xs font-bold">Copy Link</span>
+                </button>
+            </div>
+            <button onclick="document.getElementById('shareModal').classList.add('hidden')" class="mt-6 w-full py-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-lg text-sm font-bold text-slate-600 dark:text-slate-300 transition">Close</button>
+        </div>
+    </div>
+
+    <div id="toast" class="fixed bottom-6 right-6 bg-slate-900 dark:bg-white text-white dark:text-slate-900 px-5 py-3 rounded-lg shadow-2xl transform translate-y-20 opacity-0 transition-all duration-300 z-[110] flex items-center gap-3 text-sm font-medium">
+        <i id="toastIcon" data-lucide="check-circle" class="text-brand-400 dark:text-brand-600 w-5 h-5"></i>
+        <span id="toastMsg">Action Complete</span>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.js"></script>
+    <script src="layout.js"></script>
+    <script>
+        let swiperInstance = null;
+        let currentIssue = null;
+
+        document.addEventListener('DOMContentLoaded', () => {
+            renderShelf();
+            checkHash();
+            window.addEventListener('hashchange', checkHash);
+        });
+
+        // --- 1. SHELF RENDER ---
+        function renderShelf() {
+            const grid = document.getElementById('issuesGrid');
+            if(!MAGAZINE_DATA || MAGAZINE_DATA.length === 0) {
+                grid.innerHTML = '<div class="col-span-full text-center text-slate-400">No issues found.</div>';
+                return;
+            }
+
+            grid.innerHTML = MAGAZINE_DATA.map(issue => `
+                <div onclick="openIssue('${issue.slug || issue.id}')" class="group cursor-pointer">
+                    <div class="relative aspect-[3/4] rounded-lg shadow-xl overflow-hidden mb-6 bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 transition-transform duration-500 group-hover:-translate-y-3 group-hover:shadow-2xl">
+                        <img src="${issue.cover}" class="w-full h-full object-cover transition-transform duration-1000 group-hover:scale-105">
+                        <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-60 group-hover:opacity-40 transition-opacity"></div>
+                        <div class="absolute bottom-0 left-0 p-6 w-full text-white">
+                            <span class="text-[10px] font-bold uppercase tracking-widest bg-brand-600 px-2 py-1 rounded mb-2 inline-block">${issue.date}</span>
+                            <h3 class="text-3xl font-display italic font-black leading-none">${issue.title}</h3>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+            lucide.createIcons();
+        }
+
+        // --- 2. ROUTING ---
+        function checkHash() {
+            const hash = window.location.hash;
+            if (hash.startsWith('#issue/')) {
+                const parts = hash.split('/');
+                loadReader(parts[1], parts[2]);
+            } else {
+                closeReaderUI();
+            }
+        }
+        function openIssue(slug) { window.location.hash = `issue/${slug}`; }
+
+        // --- 3. READER LOGIC (Horizontal Swipe + Vertical Scroll) ---
+        function loadReader(issueSlug, articleSlug) {
+            currentIssue = MAGAZINE_DATA.find(i => i.slug === issueSlug || i.id === issueSlug);
+            if(!currentIssue) return;
+
+            // Generate TOC
+            const toc = document.getElementById('tocDropdown');
+            toc.innerHTML = currentIssue.articles.map((a, i) => `
+                <div onclick="swiperInstance.slideTo(${i+1}); toggleTOC()" class="p-3 hover:bg-slate-50 dark:hover:bg-slate-700 cursor-pointer text-sm border-b border-slate-50 dark:border-slate-700/50 last:border-0 text-slate-800 dark:text-slate-200">
+                    <div class="font-bold truncate">${a.title}</div>
+                    <div class="text-xs text-slate-400 mt-0.5 flex justify-between">
+                        <span>By ${a.author || 'Aenaon'}</span>
+                    </div>
+                </div>
+            `).join('');
+
+            // Slides HTML
+            // Slide 0: Cover
+            let slidesHtml = `
+                <div class="swiper-slide relative !h-full w-full overflow-hidden bg-slate-900" data-hash="cover">
+                    <img src="${currentIssue.cover}" class="absolute inset-0 w-full h-full object-cover opacity-80">
+                    <div class="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent"></div>
+                    <div class="relative z-10 h-full flex flex-col justify-end p-8 md:p-20 text-white pb-32">
+                        <span class="text-brand-500 font-bold tracking-[0.3em] uppercase mb-4 animate-fade-in">${currentIssue.date}</span>
+                        <h1 class="text-6xl md:text-9xl font-display italic font-black mb-6 leading-none drop-shadow-2xl animate-fade-in" style="animation-delay:0.1s">${currentIssue.title}</h1>
+                        <p class="text-xl opacity-90 max-w-xl font-serif italic animate-fade-in" style="animation-delay:0.2s">${currentIssue.seoDesc || ''}</p>
+                        
+                        <div class="absolute bottom-10 right-10 animate-bounce cursor-pointer" onclick="swiperInstance.slideNext()">
+                            <div class="flex items-center gap-2 text-sm font-bold uppercase tracking-widest">
+                                Start Reading <i data-lucide="arrow-right" class="w-5 h-5"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            // Articles
+            currentIssue.articles.forEach((art, idx) => {
+                const artSlug = art.slug || art.id;
+                slidesHtml += `
+                    <div class="swiper-slide" data-hash="${artSlug}">
+                        <div class="w-full min-h-full pb-20">
+                            <div class="relative w-full h-[60vh] md:h-[70vh]">
+                                <img src="${art.image || currentIssue.cover}" class="w-full h-full object-cover">
+                                <div class="absolute inset-0 bg-gradient-to-t from-white dark:from-slate-900 via-transparent to-transparent"></div>
+                                <div class="absolute bottom-0 left-0 w-full p-6 md:p-16 md:pb-0">
+                                    <div class="max-w-3xl mx-auto">
+                                        <span class="bg-brand-600 text-white text-[10px] font-bold px-3 py-1 rounded-full uppercase tracking-wider mb-4 inline-block shadow-lg">${art.category || 'Feature'}</span>
+                                        <h2 class="text-4xl md:text-6xl font-display font-black text-slate-900 dark:text-white leading-tight mb-4 drop-shadow-sm">${art.title}</h2>
+                                        <div class="text-sm font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide">By ${art.author || 'Team'}</div>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div class="px-6 md:px-0 max-w-2xl mx-auto mt-8 relative z-10">
+                                <div class="article-content font-serif text-lg md:text-xl drop-cap">
+                                    ${art.content}
+                                </div>
+                                <div class="mt-20 pt-10 border-t border-slate-200 dark:border-slate-800 text-center text-slate-300">
+                                    <i data-lucide="infinity" class="w-6 h-6 mx-auto"></i>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+
+            document.getElementById('swiperWrapper').innerHTML = slidesHtml;
+            lucide.createIcons();
+
+            const reader = document.getElementById('readerView');
+            reader.classList.remove('hidden');
+            setTimeout(() => reader.classList.remove('opacity-0'), 10);
+            document.body.style.overflow = 'hidden'; // Disable background scroll
+
+            // Init Swiper Horizontal
+            if(swiperInstance) swiperInstance.destroy(true, true);
+            
+            swiperInstance = new Swiper(".mySwiper", {
+                direction: "horizontal", // Left/Right
+                slidesPerView: 1,
+                spaceBetween: 0, // No gaps for immersive feel
+                speed: 600,
+                hashNavigation: { watchState: true, replaceState: true },
+                keyboard: { enabled: true },
+                navigation: {
+                    nextEl: ".swiper-button-next-custom",
+                    prevEl: ".swiper-button-prev-custom",
+                },
+            });
+        }
+
+        function closeReader() { window.location.hash = ''; }
+        function closeReaderUI() {
+            const reader = document.getElementById('readerView');
+            reader.classList.add('opacity-0');
+            setTimeout(() => {
+                reader.classList.add('hidden');
+                document.body.style.overflow = '';
+            }, 500);
+        }
+
+        function toggleTOC() { document.getElementById('tocDropdown').classList.toggle('hidden'); }
+        
+        // --- SHARE LOGIC (Copied from Index) ---
+        function openShareModal() { document.getElementById('shareModal').classList.remove('hidden'); }
+        function closeShareModal(e) { if(e.target.id === 'shareModal') document.getElementById('shareModal').classList.add('hidden'); }
+        
+        function shareTo(platform) {
+            const url = window.location.href;
+            if(platform === 'copy') navigator.clipboard.writeText(url).then(() => showToast("Link copied!"));
+            else if(platform === 'facebook') window.open(`https://www.facebook.com/sharer/sharer.php?u=${url}`, '_blank');
+            else if(platform === 'mail') window.location.href = `mailto:?subject=Check this article&body=${url}`;
+            document.getElementById('shareModal').classList.add('hidden');
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toastMsg').innerText = msg;
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            setTimeout(() => toast.classList.add('translate-y-20', 'opacity-0'), 3000);
+        }
+    </script>
+</body>
+</html>
